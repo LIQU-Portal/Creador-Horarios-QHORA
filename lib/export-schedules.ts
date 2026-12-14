@@ -1,15 +1,10 @@
 import type { Combination } from "./scheduler";
 
-const DAYS = ["L", "M", "I", "J", "V", "S"];
-const DAY_LABELS: Record<string, string> = { L: "Lunes", M: "Martes", I: "Miércoles", J: "Jueves", V: "Viernes", S: "Sábado" };
+import { DAYS, DAY_LABELS, formatClock as clock, weekGrid } from "./week-grid";
 const SUBJECT_COLORS = ["#5630a8", "#16738a", "#a43b76", "#1c7958", "#a45c08", "#9b3f55"];
 
 function subjectColor(key: string) {
   return SUBJECT_COLORS[[...key].reduce((total, character) => total + character.charCodeAt(0), 0) % SUBJECT_COLORS.length];
-}
-
-function clock(minutes: number) {
-  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
 function shiftLabel(shift: Combination["shift"]) {
@@ -57,17 +52,22 @@ function wrapText(context: CanvasRenderingContext2D, text: string, width: number
 export async function downloadSchedulesPng(combinations: Combination[]) {
   if (combinations.length > 20) throw new Error("Para descargar PNG selecciona como máximo 20 horarios.");
   const width = 1400;
-  const cardHeight = 470;
+  const grids = combinations.map((c) => weekGrid(c.sections));
+  const hourHeight = 76;
+  const heights = grids.map((grid) => 220 + Math.max(1, grid.hours.length) * hourHeight);
   const canvas = document.createElement("canvas");
   canvas.width = width;
-  canvas.height = cardHeight * combinations.length;
+  canvas.height = heights.reduce((total, height) => total + height, 0);
+  if (canvas.height > 32000) throw new Error("La imagen es demasiado alta. Selecciona menos horarios.");
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Este navegador no pudo crear la imagen.");
   context.fillStyle = "#f6f4fa";
   context.fillRect(0, 0, canvas.width, canvas.height);
 
+  let top = 24;
   combinations.forEach((combination, proposalIndex) => {
-    const top = proposalIndex * cardHeight + 24;
+    const grid = grids[proposalIndex];
+    const cardHeight = heights[proposalIndex];
     context.fillStyle = "#ffffff";
     context.fillRect(24, top, width - 48, cardHeight - 48);
     context.fillStyle = "#271b47";
@@ -77,36 +77,51 @@ export async function downloadSchedulesPng(combinations: Combination[]) {
     context.font = "700 17px Arial";
     context.fillText(`${shiftLabel(combination.shift)} · ${combination.activeDays} días · ${combination.gapMinutes} min de huecos`, 52, top + 75);
 
-    const startX = 52;
-    const gridTop = top + 105;
-    const columnWidth = 216;
-    for (const [dayIndex, day] of DAYS.entries()) {
+    const startX = 118;
+    const gridTop = top + 145;
+    const columnWidth = 205;
+    context.font = "700 14px Arial";
+    context.fillStyle = "#514866";
+    if (!grid.hours.length) context.fillText("Sin horario", 52, gridTop + 22);
+    else for (const hour of [...grid.hours, grid.end]) {
+      const y = gridTop + (hour - grid.start) / 60 * hourHeight;
+      context.fillStyle = "#514866";
+      context.fillText(clock(hour), 52, y + 5);
+      context.fillStyle = "#e5e1ee";
+      context.fillRect(startX, y, columnWidth * DAYS.length, 1);
+    }
+    for (const [dayIndex, { day, blocks }] of grid.days.entries()) {
       const x = startX + dayIndex * columnWidth;
       context.fillStyle = "#eee9f7";
-      context.fillRect(x, gridTop, columnWidth - 8, 40);
+      context.fillRect(x, gridTop - 40, columnWidth - 1, 40);
+      context.fillRect(x, gridTop, 1, grid.hours.length * hourHeight);
       context.fillStyle = "#4e4464";
       context.font = "700 14px Arial";
-      context.fillText(DAY_LABELS[day], x + 12, gridTop + 25);
-      const meetings = combination.sections.flatMap((section) => section.meetings.filter((meeting) => meeting.day === day).map((meeting) => ({ section, meeting }))).sort((a, b) => a.meeting.start - b.meeting.start);
-      let y = gridTop + 58;
-      if (meetings.length === 0) {
-        context.fillStyle = "#9891a5";
-        context.font = "13px Arial";
-        context.fillText("Sin clase", x + 12, y + 12);
-      }
-      for (const { section, meeting } of meetings) {
+      context.fillText(DAY_LABELS[day], x + 12, gridTop - 15);
+      for (const { section, meeting, lane, lanes } of blocks) {
+        const w = columnWidth / lanes;
+        const left = x + lane * w;
+        const y = gridTop + (meeting.start - grid.start) / 60 * hourHeight;
+        const h = (meeting.end - meeting.start) / 60 * hourHeight;
+        context.save();
+        context.beginPath();
+        context.rect(left, y, w - 2, h);
+        context.clip();
         context.fillStyle = "#f2edff";
-        context.fillRect(x, y, columnWidth - 8, 72);
+        context.fillRect(left, y, w, h);
         context.fillStyle = subjectColor(section.key);
+        context.fillRect(left, y, 4, h);
         context.font = "700 14px Arial";
-        context.fillText(`${section.key} · ${clock(meeting.start)}–${clock(meeting.end)}`, x + 10, y + 21);
+        context.fillText(`${section.key} · ${clock(meeting.start)}–${clock(meeting.end)}`, left + 9, y + 18, w - 16);
         context.fillStyle = "#514866";
         context.font = "12px Arial";
-        const detail = `${section.name} · ${section.section} · NRC ${section.nrc} · ${meeting.building || "Edif. pendiente"} ${meeting.room}`;
-        wrapText(context, detail, columnWidth - 28).slice(0, 2).forEach((line, lineIndex) => context.fillText(line, x + 10, y + 43 + lineIndex * 15));
-        y += 80;
+        context.fillText(`${section.section} · NRC ${section.nrc} · ${meeting.building} ${meeting.room}`, left + 9, y + 35, w - 16);
+        wrapText(context, section.name, w - 16).slice(0, Math.max(0, Math.floor((h - 36) / 15)))
+          .forEach((line, i) => context.fillText(line, left + 9, y + 50 + i * 15, w - 16));
+        context.restore();
       }
     }
+    top += cardHeight;
   });
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));

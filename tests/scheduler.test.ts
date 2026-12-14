@@ -8,7 +8,7 @@ function section(key: string, nrc: string, starts: Array<[string, number, number
 
 test("clasifica horarios matutinos, vespertinos y mixtos por hora de inicio", () => {
   assert.equal(classifyShift([section("A", "1", [["L", 420, 480], ["M", 660, 720]])]), "matutino");
-  assert.equal(classifyShift([section("A", "1", [["L", 661, 720]])]), "vespertino");
+  assert.equal(classifyShift([section("A", "1", [["L", 661, 720]])]), "mixto");
   assert.equal(classifyShift([section("A", "1", [["L", 540, 600]]), section("B", "2", [["M", 780, 840]])]), "mixto");
 });
 
@@ -34,3 +34,45 @@ test("mantiene materias pendientes sin bloquear las combinaciones restantes", ()
   assert.equal(result.pending[0].key, "P");
 });
 
+
+const rules = { requireSeats: true, avoidOverlaps: true, allowUnscheduled: true };
+const options = [
+  section("A", "1", [["L", 660, 795]]),
+  section("A", "2", [["M", 779, 840]]),
+  section("A", "3", [["I", 780, 900]]),
+  section("A", "4", [["J", 540, 620], ["V", 780, 890]]),
+  section("A", "5", []),
+];
+const subjects = [{ key: "A", name: "A", sections: options }];
+
+test("aplica el turno a todas las sesiones antes del límite de propuestas", () => {
+  for (const [mode, expected] of [["matutino", ["1"]], ["vespertino", ["3"]], ["mixto", ["2", "4"]], ["sin-horario", ["5"]]] as const) {
+    const result = buildCombinations(subjects, { ...rules, timeFilter: { mode } });
+    assert.deepEqual(result.combinations.map((c) => c.sections[0].nrc), expected);
+    assert.ok(result.combinations.every((c) => c.shift === mode));
+  }
+  const first = buildCombinations(subjects, { ...rules, timeFilter: { mode: "mixto" }, maximum: 1 });
+  assert.equal(first.combinations[0].sections[0].nrc, "2");
+  assert.equal(first.limited, true);
+});
+
+test("el rango incluye sus límites y descarta sesiones que terminan tarde o empiezan antes", () => {
+  const range = (start: number, end: number) => buildCombinations(subjects, {
+    ...rules, allowUnscheduled: false, timeFilter: { mode: "personalizado", start, end },
+  }).combinations.map((c) => c.sections[0].nrc);
+  assert.deepEqual(range(660, 795), ["1"]);
+  assert.deepEqual(range(661, 794), []);
+  assert.deepEqual(range(780, 900), ["3"]);
+  assert.deepEqual(range(900, 780), []);
+});
+
+test("filtra por materia, respeta equipos docentes y no sustituye un NRC fijo", () => {
+  const data = [
+    { key: "A", name: "A", sections: [{ ...options[0], professors: ["Ana", "Eva"] }, { ...options[1], professors: ["Luis"] }] },
+    { key: "B", name: "B", sections: [section("B", "6", [["J", 780, 840]])] },
+  ];
+  const withProfessor = { ...rules, professors: { A: ["Eva"] } };
+  const result = buildCombinations(data, { ...withProfessor, timeFilter: { mode: "mixto" } });
+  assert.deepEqual(result.combinations[0].sections.map((s) => s.nrc), ["1", "6"]);
+  assert.equal(buildCombinations(data, { ...withProfessor, fixedNrcs: ["2"] }).blocked[0].key, "A");
+});

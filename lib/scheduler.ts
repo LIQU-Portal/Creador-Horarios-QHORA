@@ -40,7 +40,12 @@ export type Combination = {
   uncertain: number;
 };
 
+export type TimeFilter = { mode: "todos" | Shift } | { mode: "personalizado"; start: number; end: number };
+export type ProfessorFilter = Record<string, string[]>;
+
 export type BuildOptions = {
+  timeFilter?: TimeFilter;
+  professors?: ProfessorFilter;
   requireSeats: boolean;
   avoidOverlaps: boolean;
   allowUnscheduled: boolean;
@@ -49,6 +54,22 @@ export type BuildOptions = {
 };
 
 const MORNING_LIMIT = 11 * 60;
+const AFTERNOON_START = 13 * 60;
+
+export function sectionProfessors(section: Section) {
+  return section.professors.length ? section.professors : ["Por asignar"];
+}
+
+function fitsTime(section: Section, filter?: TimeFilter) {
+  if (!filter) return true;
+  switch (filter.mode) {
+    case "sin-horario": return section.meetings.length === 0;
+    case "matutino": return section.meetings.every((m) => m.start <= MORNING_LIMIT);
+    case "vespertino": return section.meetings.every((m) => m.start >= AFTERNOON_START);
+    case "personalizado": return filter.start < filter.end && section.meetings.every((m) => m.start >= filter.start && m.end <= filter.end);
+    default: return true;
+  }
+}
 
 export function sectionsConflict(a: Section, b: Section) {
   return a.meetings.some((left) => b.meetings.some((right) =>
@@ -68,10 +89,9 @@ export function combinationHasConflict(sections: Section[]) {
 export function classifyShift(sections: Section[]): Shift {
   const starts = sections.flatMap((section) => section.meetings.map((meeting) => meeting.start));
   if (starts.length === 0) return "sin-horario";
-  const morning = starts.some((start) => start <= MORNING_LIMIT);
-  const afternoon = starts.some((start) => start > MORNING_LIMIT);
-  if (morning && afternoon) return "mixto";
-  return morning ? "matutino" : "vespertino";
+  if (starts.every((start) => start <= MORNING_LIMIT)) return "matutino";
+  if (starts.every((start) => start >= AFTERNOON_START)) return "vespertino";
+  return "mixto";
 }
 
 export function calculateCompactness(sections: Section[]) {
@@ -107,7 +127,10 @@ export function buildCombinations(subjects: SubjectResult[], options: BuildOptio
   const choices = active.map((subject) => {
     const fixedForSubject = subject.sections.filter((section) => fixed.has(section.nrc));
     const base = fixedForSubject.length > 0 ? fixedForSubject : subject.sections;
+    const professors = options.professors?.[subject.key];
     const usable = base.filter((section) =>
+      (!professors?.length || sectionProfessors(section).some((name) => professors.includes(name))) &&
+      fitsTime(section, options.timeFilter) &&
       (!options.requireSeats || section.available > 0) &&
       (options.allowUnscheduled || section.meetings.length > 0),
     );
@@ -124,7 +147,22 @@ export function buildCombinations(subjects: SubjectResult[], options: BuildOptio
   let total = 0;
   let stoppedEarly = false;
 
-  function visit(index: number) {
+  // A mixed schedule needs a start after 11:00 and a start before 13:00.
+  // Discard impossible branches before enumerating every combination.
+  const mode = options.timeFilter?.mode;
+  const remaining = Array.from({ length: choices.length + 1 }, () => ({ early: false, late: false }));
+  for (let i = choices.length - 1; i >= 0; i--) {
+    remaining[i] = {
+      early: remaining[i + 1].early || choices[i].some((s) => s.meetings.some((m) => m.start < AFTERNOON_START)),
+      late: remaining[i + 1].late || choices[i].some((s) => s.meetings.some((m) => m.start > MORNING_LIMIT)),
+    };
+  }
+
+  function visit(index: number, early = false, late = false) {
+    const canStartEarly = early || remaining[index].early;
+    const canStartLate = late || remaining[index].late;
+    if ((mode === "mixto" || mode === "matutino") && !canStartEarly) return;
+    if ((mode === "mixto" || mode === "vespertino") && !canStartLate) return;
     if (combinations.length >= maximum) {
       stoppedEarly = true;
       return;
@@ -147,7 +185,10 @@ export function buildCombinations(subjects: SubjectResult[], options: BuildOptio
     for (const candidate of choices[index]) {
       if (options.avoidOverlaps && chosen.some((selected) => sectionsConflict(selected, candidate))) continue;
       chosen.push(candidate);
-      visit(index + 1);
+      visit(index + 1,
+        early || candidate.meetings.some((m) => m.start < AFTERNOON_START),
+        late || candidate.meetings.some((m) => m.start > MORNING_LIMIT),
+      );
       chosen.pop();
       if (stoppedEarly) return;
     }

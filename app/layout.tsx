@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Creador de Horarios Lic. Química",
   description: "Herramienta para explorar la oferta académica y generar horarios compactos para la Licenciatura en Química.",
-  icons: { icon: "/favicon.svg", shortcut: "/favicon.svg" },
+  icons: { icon: "/cuantito.png", shortcut: "/cuantito.png" },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

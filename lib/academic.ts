@@ -42,3 +42,8 @@ export function toSiiauCycle(cycle: string): string {
   if (readable) return `${readable[1]}${readable[2] === "A" ? "10" : "20"}`;
   return /^\d{6}$/.test(normalized) ? normalized : toSiiauCycle(currentAcademicCycle());
 }
+
+export function academicCycles(date = new Date()) {
+  const year = date.getFullYear();
+  return [year + 1, year, year - 1, year - 2].flatMap((y) => [`${y}B`, `${y}A`]);
+}

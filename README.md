@@ -9,7 +9,10 @@
 - Comparación de cupos locales contra SIIAU con cálculo de faltantes.
 - Generación de combinaciones sin traslapes.
 - Priorización por compactación: menos minutos libres, menos huecos y menos días.
-- Clasificación matutina, vespertina, mixta o sin horario.
+- Filtro matutino si todas las clases empiezan a más tardar a las 11:00 y vespertino si todas empiezan a partir de las 13:00. El turno mixto incluye los demás horarios con clases, también los de mediodía.
+- Rango personalizado que verifica el inicio y el fin de cada sesión. La regla de horarios pendientes controla las secciones sin hora publicada.
+- Elección de uno o varios profesores por materia al cargar la oferta. Las materias sin selección aceptan cualquier profesor.
+- Cuadrícula semanal con los días en columnas y las horas en filas, también en la descarga PNG. Toca una clase para ver sus detalles.
 - Guía rápida sobrepuesta e imprimible.
 - Selección de una o varias propuestas y exportación conjunta en CSV, PNG o PDF.
 

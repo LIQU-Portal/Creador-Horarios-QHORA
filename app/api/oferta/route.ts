@@ -62,7 +62,9 @@ async function fetchOffer(params: { key?: string; nrc?: string; cycle: string; c
   url.searchParams.set("ordenp", "2");
   const response = await fetch(url, { cache: "no-store", headers: { "User-Agent": "QHORA/1.0" }, signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error(`SIIAU respondió ${response.status}.`);
-  return parseOffer(await response.text());
+  const latin1 = /iso-8859-1/i.test(response.headers.get("content-type") ?? "");
+  const html = latin1 ? new TextDecoder("iso-8859-1").decode(await response.arrayBuffer()) : await response.text();
+  return parseOffer(html);
 }
 
 export async function GET(request: Request) {
@@ -74,10 +76,16 @@ export async function GET(request: Request) {
   if (keys.length === 0 && nrcs.length === 0) return Response.json({ error: "Proporciona al menos una clave o un NRC válido." }, { status: 400 });
 
   try {
-    const responses = await Promise.all([
-      ...keys.map((key) => fetchOffer({ key, cycle, center })),
-      ...nrcs.map((nrc) => fetchOffer({ nrc, cycle, center })),
-    ]);
+    const responses = await Promise.all(keys.map((key) => fetchOffer({ key, cycle, center })));
+    const found = new Set(responses.flat().map((section) => section.nrc));
+    const missing = nrcs.filter((nrc) => !found.has(nrc));
+    if (missing.length) {
+      const extra = await Promise.all(missing.map((nrc) => fetchOffer({ nrc, cycle, center }).catch(() => [])));
+      if (missing.some((nrc, index) => !extra[index].some((section) => section.nrc === nrc))) {
+        return Response.json({ error: "SIIAU no pudo confirmar todos los NRC. Agrega la clave de cada materia y verifica el ciclo y el centro." }, { status: 422 });
+      }
+      responses.push(...extra);
+    }
     const sections = responses.flat().filter((section, index, values) => values.findIndex((item) => item.nrc === section.nrc) === index);
     const allKeys = [...new Set([...keys, ...sections.map((section) => section.key)])];
     const subjects = allKeys.map((key) => ({ key, name: sections.find((section) => section.key === key)?.name ?? "", sections: sections.filter((section) => section.key === key) }));
