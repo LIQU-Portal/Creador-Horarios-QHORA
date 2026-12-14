@@ -31,9 +31,19 @@ export const UNIVERSITY_CENTERS = [
   { value: "Y", acronym: "INCORPORADAS" },
 ] as const;
 
+const localDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Mexico_City", year: "numeric", month: "2-digit", day: "2-digit",
+});
+
+function calendarDate(date: Date) {
+  const parts = Object.fromEntries(localDate.formatToParts(date).map(({ type, value }) => [type, Number(value)]));
+  return { year: parts.year, monthDay: parts.month * 100 + parts.day };
+}
+
 export function currentAcademicCycle(date = new Date()) {
-  const period = date.getMonth() < 6 ? "A" : "B";
-  return `${date.getFullYear()}${period}`;
+  const { year, monthDay } = calendarDate(date);
+  if (monthDay >= 1130) return `${year + 1}A`;
+  return `${year}${monthDay >= 430 ? "B" : "A"}`;
 }
 
 export function toSiiauCycle(cycle: string): string {
@@ -44,6 +54,6 @@ export function toSiiauCycle(cycle: string): string {
 }
 
 export function academicCycles(date = new Date()) {
-  const year = date.getFullYear();
+  const { year } = calendarDate(date);
   return [year + 1, year, year - 1, year - 2].flatMap((y) => [`${y}B`, `${y}A`]);
 }

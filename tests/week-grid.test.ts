@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { weekGrid, formatClock } from "../lib/week-grid.ts";
+import { weekGrid, formatClock, courseLabel } from "../lib/week-grid.ts";
 
 function meeting(start: number, end: number, day = "L") {
   return { start, end, day, building: "", room: "", time: "" };
@@ -17,4 +17,23 @@ test("comparte el eje horario y reparte traslapes sin mover las clases de hora",
   assert.equal(grid.days[1].blocks.length, 0);
   assert.equal(grid.days[2].blocks[0].meeting.start, 720);
   assert.equal(weekGrid([]).hours.length, 0);
+});
+
+test("una jornada de 07:00 a 22:00 usa 15 filas y mantiene el color de cada materia", () => {
+  const course = { key: "V7681", nrc: "1", section: "D01", name: "Química", capacity: 20, available: 2, professors: [] };
+  const grid = weekGrid([
+    { ...course, meetings: [meeting(420, 475), meeting(570, 625, "J")] },
+    { ...course, key: "IG738", nrc: "2", meetings: [meeting(1200, 1315, "S")] },
+  ]);
+  assert.equal(grid.hours.length, 15);
+  assert.equal(grid.days.length, 6);
+  assert.equal(grid.days[3].blocks[0].meeting.start, 570);
+  assert.equal(grid.days[0].blocks[0].tone, grid.days[3].blocks[0].tone);
+  assert.notEqual(grid.days[0].blocks[0].tone.color, grid.days[5].blocks[0].tone.color);
+});
+
+test("abrevia nombres de la malla y conserva el nivel de materias importadas", () => {
+  assert.deepEqual(courseLabel("V7681", "FUNDAMENTOS DE QUIMICA"), ["Fund. Q", "Fund. Quím."]);
+  assert.deepEqual(courseLabel("X1234", "Química de alimentos II"), ["QA II", "Quím. Alim. II"]);
+  assert.deepEqual(courseLabel("X1235", "Física"), ["Física", "Física"]);
 });

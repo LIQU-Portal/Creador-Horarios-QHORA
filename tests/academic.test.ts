@@ -22,3 +22,18 @@ test("permite consultar 2027A desde diciembre de 2026", () => {
   assert.ok(cycles.includes("2027A"));
   assert.ok(cycles.includes("2026B"));
 });
+
+test("cambia al comenzar el último día de abril y noviembre en Guadalajara", () => {
+  for (const [instant, cycle] of [
+    ["2026-11-30T05:59:59Z", "2026B"],
+    ["2026-11-30T06:00:00Z", "2027A"],
+    ["2026-12-14T12:00:00Z", "2027A"],
+    ["2027-04-30T05:59:59Z", "2027A"],
+    ["2027-04-30T06:00:00Z", "2027B"],
+    ["2027-11-30T06:00:00Z", "2028A"],
+  ]) {
+    const date = new Date(instant);
+    assert.equal(currentAcademicCycle(date), cycle);
+    assert.ok(academicCycles(date).includes(cycle));
+  }
+});

@@ -37,11 +37,13 @@ export function ScheduleFilters({ subjects, settings, onChange }: {
     key: subject.key, name: subject.name,
     names: [...new Set(subject.sections.flatMap(sectionProfessors))].sort((a, b) => a.localeCompare(b, "es")),
   }));
-  const count = options.filter(({ key }) => professors[key]?.length).length;
-  function toggle(key: string, name: string) {
-    const current = professors[key] ?? [];
+  const count = options.filter(({ key }) => professors[key] !== undefined).length;
+  function toggle(key: string, name: string, all: string[]) {
+    const current = professors[key] ?? all;
     const names = current.includes(name) ? current.filter((n) => n !== name) : [...current, name];
-    onChange({ ...settings, professors: { ...professors, [key]: names } });
+    const next = { ...professors, [key]: names };
+    if (all.every((n) => names.includes(n))) delete next[key];
+    onChange({ ...settings, professors: next });
   }
   return <div className="schedule-filters">
     <fieldset>
@@ -60,15 +62,16 @@ export function ScheduleFilters({ subjects, settings, onChange }: {
     <details className="professor-picker">
       <summary>Profesores por materia <span>{count ? `${count} con filtro` : "Todos"}</span></summary>
       {options.length === 0 ? <p>Carga la oferta para ver los profesores disponibles.</p> : <>
-        <p>Elige uno o varios por materia. Si dejas una materia sin marcar, se aceptará cualquier profesor.</p>
-        {count > 0 && <button onClick={() => onChange({ ...settings, professors: {} })}>Quitar filtros de profesores</button>}
+        <p>Todos están seleccionados al cargar la oferta. Desmarca los que quieras excluir. Deja al menos uno por materia.</p>
+        {count > 0 && <button onClick={() => onChange({ ...settings, professors: {} })}>Seleccionar todos los profesores</button>}
         <div className="professor-options">
           {options.map(({ key, name, names }) => <fieldset key={key}>
             <legend>{key} · {name}</legend>
             {names.map((professor) => <label key={professor}>
-              <input type="checkbox" checked={professors[key]?.includes(professor) ?? false} onChange={() => toggle(key, professor)} />
+              <input type="checkbox" checked={professors[key]?.includes(professor) ?? true} onChange={() => toggle(key, professor, names)} />
               {professor}
             </label>)}
+            {professors[key]?.length === 0 && <p role="alert">Selecciona al menos un profesor.</p>}
           </fieldset>)}
         </div>
       </>}

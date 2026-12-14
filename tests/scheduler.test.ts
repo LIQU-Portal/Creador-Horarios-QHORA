@@ -76,3 +76,9 @@ test("filtra por materia, respeta equipos docentes y no sustituye un NRC fijo", 
   assert.deepEqual(result.combinations[0].sections.map((s) => s.nrc), ["1", "6"]);
   assert.equal(buildCombinations(data, { ...withProfessor, fixedNrcs: ["2"] }).blocked[0].key, "A");
 });
+
+test("todos los profesores participan por defecto y una selección vacía bloquea la materia", () => {
+  const data = [{ key: "A", name: "A", sections: [{ ...options[0], professors: ["Ana"] }, { ...options[1], professors: ["Leo"] }] }];
+  assert.equal(buildCombinations(data, { ...rules, professors: {} }).total, 2);
+  assert.equal(buildCombinations(data, { ...rules, professors: { A: [] } }).total, 0);
+});

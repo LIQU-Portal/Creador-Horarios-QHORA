@@ -1,7 +1,6 @@
 import type { Section } from "../../../lib/scheduler";
 import { currentAcademicCycle, toSiiauCycle } from "../../../lib/academic";
 
-const DEFAULT_CYCLE = currentAcademicCycle();
 const DEFAULT_CENTER = "D";
 const DAYS = ["L", "M", "I", "J", "V", "S"];
 type ParsedRow = { cells: string[]; children: Array<{ parentCell: number; row: ParsedRow }> };
@@ -69,10 +68,11 @@ async function fetchOffer(params: { key?: string; nrc?: string; cycle: string; c
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const keys = [...new Set((url.searchParams.get("claves") ?? "").toUpperCase().split(/[\s,;]+/).filter((key) => /^[A-Z]{1,3}\d{3,5}$/.test(key)))].slice(0, 20);
-  const nrcs = [...new Set((url.searchParams.get("nrcs") ?? "").split(/[\s,;]+/).filter((nrc) => /^\d{3,7}$/.test(nrc)))].slice(0, 20);
-  const cycle = toSiiauCycle(url.searchParams.get("ciclo") ?? DEFAULT_CYCLE);
+  const keys = [...new Set((url.searchParams.get("claves") ?? "").toUpperCase().split(/[\s,;]+/).filter((key) => /^[A-Z]{1,3}\d{3,5}$/.test(key)))];
+  const nrcs = [...new Set((url.searchParams.get("nrcs") ?? "").split(/[\s,;]+/).filter((nrc) => /^\d{3,7}$/.test(nrc)))];
+  const cycle = toSiiauCycle(url.searchParams.get("ciclo") ?? currentAcademicCycle());
   const center = (url.searchParams.get("centro") ?? DEFAULT_CENTER).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3) || DEFAULT_CENTER;
+  if (keys.length > 20 || nrcs.length > 20) return Response.json({ error: "Consulta hasta 20 claves y 20 NRC a la vez. Reduce la selección antes de continuar." }, { status: 400 });
   if (keys.length === 0 && nrcs.length === 0) return Response.json({ error: "Proporciona al menos una clave o un NRC válido." }, { status: 400 });
 
   try {

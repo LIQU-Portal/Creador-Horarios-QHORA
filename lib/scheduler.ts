@@ -129,7 +129,7 @@ export function buildCombinations(subjects: SubjectResult[], options: BuildOptio
     const base = fixedForSubject.length > 0 ? fixedForSubject : subject.sections;
     const professors = options.professors?.[subject.key];
     const usable = base.filter((section) =>
-      (!professors?.length || sectionProfessors(section).some((name) => professors.includes(name))) &&
+      (!professors || sectionProfessors(section).some((name) => professors.includes(name))) &&
       fitsTime(section, options.timeFilter) &&
       (!options.requireSeats || section.available > 0) &&
       (options.allowUnscheduled || section.meetings.length > 0),

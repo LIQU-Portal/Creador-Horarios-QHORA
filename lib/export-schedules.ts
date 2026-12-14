@@ -1,11 +1,6 @@
 import type { Combination } from "./scheduler";
 
 import { DAYS, DAY_LABELS, formatClock as clock, weekGrid } from "./week-grid";
-const SUBJECT_COLORS = ["#5630a8", "#16738a", "#a43b76", "#1c7958", "#a45c08", "#9b3f55"];
-
-function subjectColor(key: string) {
-  return SUBJECT_COLORS[[...key].reduce((total, character) => total + character.charCodeAt(0), 0) % SUBJECT_COLORS.length];
-}
 
 function shiftLabel(shift: Combination["shift"]) {
   return ({ matutino: "Matutino", vespertino: "Vespertino", mixto: "Mixto", "sin-horario": "Sin horario" })[shift];
@@ -98,7 +93,7 @@ export async function downloadSchedulesPng(combinations: Combination[]) {
       context.fillStyle = "#4e4464";
       context.font = "700 14px Arial";
       context.fillText(DAY_LABELS[day], x + 12, gridTop - 15);
-      for (const { section, meeting, lane, lanes } of blocks) {
+      for (const { section, meeting, lane, lanes, tone } of blocks) {
         const w = columnWidth / lanes;
         const left = x + lane * w;
         const y = gridTop + (meeting.start - grid.start) / 60 * hourHeight;
@@ -107,9 +102,9 @@ export async function downloadSchedulesPng(combinations: Combination[]) {
         context.beginPath();
         context.rect(left, y, w - 2, h);
         context.clip();
-        context.fillStyle = "#f2edff";
+        context.fillStyle = tone.background;
         context.fillRect(left, y, w, h);
-        context.fillStyle = subjectColor(section.key);
+        context.fillStyle = tone.color;
         context.fillRect(left, y, 4, h);
         context.font = "700 14px Arial";
         context.fillText(`${section.key} · ${clock(meeting.start)}–${clock(meeting.end)}`, left + 9, y + 18, w - 16);
