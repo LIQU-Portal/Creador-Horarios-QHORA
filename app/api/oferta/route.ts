@@ -63,7 +63,11 @@ async function fetchOffer(params: { key?: string; nrc?: string; cycle: string; c
   if (!response.ok) throw new Error(`SIIAU respondió ${response.status}.`);
   const latin1 = /iso-8859-1/i.test(response.headers.get("content-type") ?? "");
   const html = latin1 ? new TextDecoder("iso-8859-1").decode(await response.arrayBuffer()) : await response.text();
-  return parseOffer(html);
+  const sections = parseOffer(html);
+  if (!sections.length && !/Total de registros:\s*0\b/i.test(html)) {
+    throw new Error("SIIAU no devolvió un reporte de oferta reconocible.");
+  }
+  return sections;
 }
 
 export async function GET(request: Request) {

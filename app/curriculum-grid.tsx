@@ -15,7 +15,7 @@ export function CurriculumGrid({ selected, disabled, onToggle }: {
   return <div className="curriculum">
     <div className="curriculum-intro">
       <div>
-        <h3>Malla LIQI</h3>
+        <h3>Malla LIQU</h3>
         <p aria-live="polite">{active
           ? `Seleccionaste el semestre ${active.number}. Toca su encabezado para quitarlo antes de elegir otro bloque.`
           : "Toca el encabezado para seleccionar un semestre completo a la vez."} Puedes agregar materias individuales de cualquier semestre.</p>

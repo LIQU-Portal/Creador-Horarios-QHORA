@@ -150,15 +150,19 @@ export function buildCombinations(subjects: SubjectResult[], options: BuildOptio
   // A mixed schedule needs a start after 11:00 and a start before 13:00.
   // Discard impossible branches before enumerating every combination.
   const mode = options.timeFilter?.mode;
-  const remaining = Array.from({ length: choices.length + 1 }, () => ({ early: false, late: false }));
+  const remaining = Array.from({ length: choices.length + 1 }, () => ({ early: false, late: false, minUnknown: 0, maxUnknown: 0 }));
   for (let i = choices.length - 1; i >= 0; i--) {
+    const unknown = choices[i].filter((section) => !section.meetings.length).length;
     remaining[i] = {
+      minUnknown: remaining[i + 1].minUnknown + Number(unknown === choices[i].length),
+      maxUnknown: remaining[i + 1].maxUnknown + Number(unknown > 0),
       early: remaining[i + 1].early || choices[i].some((s) => s.meetings.some((m) => m.start < AFTERNOON_START)),
       late: remaining[i + 1].late || choices[i].some((s) => s.meetings.some((m) => m.start > MORNING_LIMIT)),
     };
   }
 
-  function visit(index: number, early = false, late = false) {
+  function visit(index: number, unknownLeft: number, early = false, late = false) {
+    if (unknownLeft < remaining[index].minUnknown || unknownLeft > remaining[index].maxUnknown) return;
     const canStartEarly = early || remaining[index].early;
     const canStartLate = late || remaining[index].late;
     if ((mode === "mixto" || mode === "matutino") && !canStartEarly) return;
@@ -185,7 +189,7 @@ export function buildCombinations(subjects: SubjectResult[], options: BuildOptio
     for (const candidate of choices[index]) {
       if (options.avoidOverlaps && chosen.some((selected) => sectionsConflict(selected, candidate))) continue;
       chosen.push(candidate);
-      visit(index + 1,
+      visit(index + 1, unknownLeft - Number(candidate.meetings.length === 0),
         early || candidate.meetings.some((m) => m.start < AFTERNOON_START),
         late || candidate.meetings.some((m) => m.start > MORNING_LIMIT),
       );
@@ -194,12 +198,16 @@ export function buildCombinations(subjects: SubjectResult[], options: BuildOptio
     }
   }
 
-  visit(0);
+  // Un grupo sin horas no debe ganar por aparentar menos huecos.
+  // Buscar primero horarios completos evita que el límite los deje fuera.
+  for (let unknown = remaining[0].minUnknown; unknown <= remaining[0].maxUnknown && !stoppedEarly; unknown++) {
+    visit(0, unknown);
+  }
   combinations.sort((left, right) =>
+    left.uncertain - right.uncertain ||
     left.gapMinutes - right.gapMinutes ||
     left.gapCount - right.gapCount ||
     left.activeDays - right.activeDays ||
-    left.uncertain - right.uncertain ||
     right.minimumSeats - left.minimumSeats,
   );
 

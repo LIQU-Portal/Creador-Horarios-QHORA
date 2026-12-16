@@ -6,7 +6,7 @@ import { toSiiauCycle, EXAMPLE_SUBJECT_KEYS, UNIVERSITY_CENTERS } from "../lib/a
 import { downloadSchedulesCsv, downloadSchedulesPdf, downloadSchedulesPng } from "../lib/export-schedules";
 import { mergeSubjects, normalizeRows, parseCsv, rowsToObjects, type RawRow } from "../lib/normalize-offer";
 import { courseLabel, DAY_LABELS, formatClock, weekGrid } from "../lib/week-grid";
-import { toggleCourses } from "../lib/curriculum";
+import { liquCourse, toggleCourses } from "../lib/curriculum";
 import { CurriculumGrid } from "./curriculum-grid";
 import { defaultSettings, ScheduleFilters, timeFilter } from "./schedule-filters";
 import { buildCombinations, type Combination, type Shift, type SubjectResult } from "../lib/scheduler";
@@ -15,7 +15,7 @@ type SourceMode = "sheet" | "file" | "manual";
 type OfferResponse = { cycle?: string; center?: string; queriedAt?: string; subjects: SubjectResult[]; warnings?: string[]; sheet?: string };
 
 const PANELS = [
-  { id: "curriculum", label: "Malla LIQI" },
+  { id: "curriculum", label: "Malla LIQU" },
   { id: "rules", label: "Reglas" },
   { id: "offer", label: "Oferta de SIIAU" },
 ] as const;
@@ -142,8 +142,8 @@ function ScheduleCard({ combination, number, pending, selected, onSelect }: { co
       </div>
     </div>}
     {(combination.uncertain > 0 || pending.length > 0) && <div className="pending-strip">
-      {combination.sections.filter((section) => section.meetings.length === 0).map((section) => <span key={section.nrc}><strong>{section.key}</strong> sin horario · NRC {section.nrc}</span>)}
-      {pending.map((subject) => <span key={subject.key}><strong>{subject.key}</strong> pendiente · sin oferta publicada</span>)}
+      {combination.sections.filter((section) => section.meetings.length === 0).map((section) => <span key={section.nrc}><strong>{section.key} · {section.name}</strong> · NRC {section.nrc} con horario pendiente</span>)}
+      {pending.map((subject) => <span key={subject.key}><strong>{subject.key} {subject.name || liquCourse(subject.key)?.name}</strong> · Sin secciones en este ciclo y centro</span>)}
     </div>}
     {nrcs.length > 0 && <NrcList key={nrcs.join(" ")} nrcs={nrcs} number={number} />}
     <details><summary>Ver secciones y comparación de cupos</summary><div className="section-detail-grid">
@@ -286,10 +286,12 @@ export default function Home({ initialCycle, cycles }: { initialCycle: string; c
       const response = await fetch(`/api/oferta?${params}`);
       const payload: OfferResponse & { error?: string } = await response.json();
       if (!response.ok) throw new Error(payload.error || "No fue posible consultar SIIAU.");
-      if (!payload.subjects.some((item) => item.sections.length)) {
-        throw new Error(`Sin secciones para ${cycle} en el centro ${center}. Revisa las claves y el ciclo.`);
-      }
       setOffer(payload.subjects);
+      if (!payload.subjects.some((item) => item.sections.length)) {
+        setPanel("offer");
+        if (action === "preview") return;
+        throw new Error(`SIIAU no devolvió grupos para ${cycle} en el centro ${center}. Consulta el detalle en «Oferta de SIIAU» o elige otro ciclo.`);
+      }
       if (action === "preview") return;
       setLastChecked(payload.queriedAt ?? new Date().toISOString());
       const merged = localSubjects.length ? mergeSubjects(localSubjects, payload.subjects) : payload.subjects;
@@ -343,11 +345,11 @@ export default function Home({ initialCycle, cycles }: { initialCycle: string; c
     </header>
 
     {guideOpen && <div className="guide-modal" role="presentation" onMouseDown={() => setGuideOpen(false)}><section role="dialog" aria-modal="true" aria-labelledby="guide-title" onMouseDown={(event) => event.stopPropagation()}><div className="guide-modal-head"><div><span className="section-kicker">Guía rápida</span><h2 id="guide-title">Crea horarios en cuatro pasos</h2></div><button aria-label="Cerrar guía" onClick={() => setGuideOpen(false)}>×</button></div><p>La oferta puede venir de un archivo o directamente de SIIAU.</p><div className="guide-grid">
-      {[{ n: "01", t: "Carga o escribe", d: "Elige materias en Malla LIQI o usa Google Sheets, Excel, CSV, claves o NRC." }, { n: "02", t: "Revisa la oferta", d: "Confirma materias, secciones, horarios y cupos." }, { n: "03", t: "Genera combinaciones", d: "Elige turno, rango de horas y profesores. Ajusta los cupos y traslapes." }, { n: "04", t: "Compara y elige", d: "Explora opciones matutinas, vespertinas y mixtas." }].map((item) => <article key={item.n}><span>{item.n}</span><h3>{item.t}</h3><p>{item.d}</p></article>)}
+      {[{ n: "01", t: "Carga o escribe", d: "Elige materias en Malla LIQU o usa Google Sheets, Excel, CSV, claves o NRC." }, { n: "02", t: "Revisa la oferta", d: "Confirma materias, secciones, horarios y cupos." }, { n: "03", t: "Genera combinaciones", d: "Elige turno, rango de horas y profesores. Ajusta los cupos y traslapes." }, { n: "04", t: "Compara y elige", d: "Explora opciones matutinas, vespertinas y mixtas." }].map((item) => <article key={item.n}><span>{item.n}</span><h3>{item.t}</h3><p>{item.d}</p></article>)}
     </div><div className="guide-actions"><button onClick={() => window.print()}>Imprimir o guardar guía</button><button onClick={() => setGuideOpen(false)}>Entendido</button></div></section></div>}
 
     <section className="creator" id="crear">
-      <div className="creator-heading"><span className="eyebrow">Generador</span><h2>Construye las opciones de horario</h2><p>Elige materias en Malla LIQI, escribe claves o carga un archivo. Después podrás confirmar cupos en SIIAU.</p></div>
+      <div className="creator-heading"><span className="eyebrow">Generador</span><h2>Construye las opciones de horario</h2><p>Elige materias en Malla LIQU, escribe claves o carga un archivo. Después podrás confirmar cupos en SIIAU.</p></div>
       <div className="source-control-row"><span>Fuente de datos</span><button disabled={!!pending} onClick={clearKeys}>Limpiar claves</button></div>
       <div className="source-tabs" role="tablist" aria-label="Fuente de la oferta">
         {([{ value: "sheet", label: "Google Sheets" }, { value: "file", label: "Excel o CSV" }, { value: "manual", label: "Claves o NRC" }] as const).map((item) => <label className={mode === item.value ? "active" : ""} key={item.value}><input type="radio" name="source-mode" value={item.value} checked={mode === item.value} onChange={() => setMode(item.value)} /><span>{item.label}</span></label>)}
@@ -355,7 +357,7 @@ export default function Home({ initialCycle, cycles }: { initialCycle: string; c
       <div className="source-box">
         {mode === "sheet" && <div className="source-content"><div><label htmlFor="sheet-url">Enlace de Google Sheets</label><p>La hoja debe permitir acceso de lectura a cualquier persona con el vínculo.</p></div><div className="input-action"><input id="sheet-url" type="url" value={sheetUrl} onChange={(event) => setSheetUrl(event.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" /><button onClick={loadSheet} disabled={loadingSource || !!pending}>{loadingSource ? "Leyendo…" : "Cargar hoja"}</button></div><small>Si la institución no permite hacerla pública, descárgala como Excel y utiliza la segunda opción.</small></div>}
         {mode === "file" && <div className="source-content"><div><label>Archivo de oferta</label><p>Formatos aceptados: .xlsx y .csv.</p></div><input ref={fileInput} className="visually-hidden" type="file" accept=".xlsx,.csv" onChange={(event) => loadFile(event.target.files?.[0])} /><button className="drop-button" onClick={() => fileInput.current?.click()} disabled={loadingSource || !!pending}>{loadingSource ? "Leyendo archivo…" : "Seleccionar archivo"}</button><small>Se utilizará “Bloques horario” cuando exista; de lo contrario, la primera hoja.</small></div>}
-        {mode === "manual" && <div className="source-content"><div><label htmlFor="manual-source">Claves de materias o NRC</label><p>Escribe tus claves o elígelas en la pestaña Malla LIQI.</p></div><textarea id="manual-source" value={manual ?? EXAMPLE_SUBJECT_KEYS} disabled={!!pending} onChange={(event) => { invalidateOffer(); setManual(event.target.value); }} placeholder="I6921, I6922, I7501" rows={4} spellCheck={false} />{parsedManual.invalid.length > 0 ? <small className="input-warning">No se reconocieron: {parsedManual.invalid.join(", ")}</small> : <small className="example-note">{manual === null ? "Las claves de ejemplo se sustituyen al elegir materias en la malla." : `${parsedManual.keys.length} claves · ${parsedManual.nrcs.length} NRC`}</small>}</div>}
+        {mode === "manual" && <div className="source-content"><div><label htmlFor="manual-source">Claves de materias o NRC</label><p>Escribe tus claves o elígelas en la pestaña Malla LIQU.</p></div><textarea id="manual-source" value={manual ?? EXAMPLE_SUBJECT_KEYS} disabled={!!pending} onChange={(event) => { invalidateOffer(); setManual(event.target.value); }} placeholder="I6921, I6922, I7501" rows={4} spellCheck={false} />{parsedManual.invalid.length > 0 ? <small className="input-warning">No se reconocieron: {parsedManual.invalid.join(", ")}</small> : <small className="example-note">{manual === null ? "Las claves de ejemplo se sustituyen al elegir materias en la malla." : `${parsedManual.keys.length} claves · ${parsedManual.nrcs.length} NRC`}</small>}</div>}
       </div>
       {error && <CuantitoMessage tone="warning">{error}</CuantitoMessage>}
       {warnings.map((warning) => <div className="inline-warning" key={warning}>{warning}</div>)}
@@ -381,23 +383,36 @@ export default function Home({ initialCycle, cycles }: { initialCycle: string; c
           <ScheduleFilters subjects={professorSubjects} settings={settings} onChange={(next) => { setSettings(next); resetProposals(); }} />
           <div className="rules-grid">
           <label><input type="checkbox" checked={avoidOverlaps} onChange={() => { setAvoidOverlaps((value) => !value); resetProposals(); }} /><span><strong>Evitar traslapes</strong><small>Descarta clases simultáneas.</small></span></label>
-          <label><input type="checkbox" checked={allowUnscheduled} onChange={() => { setAllowUnscheduled((value) => !value); resetProposals(); }} /><span><strong>Permitir horarios pendientes</strong><small>No bloquea materias sin horario.</small></span></label>
+          <label><input type="checkbox" checked={allowUnscheduled} onChange={() => { setAllowUnscheduled((value) => !value); resetProposals(); }} /><span><strong>Permitir horarios pendientes</strong><small>Muestra al final las opciones con horas por confirmar.</small></span></label>
           </div>
         </div>
         <div className="config-main offer-preview" role="tabpanel" id="panel-offer" aria-labelledby="tab-offer" hidden={panel !== "offer"}>
           <h3>Oferta de SIIAU · {cycle} · Centro {center}</h3>
           <p role="status">{pending ? "Consultando SIIAU…" : offer.length
-            ? `${offer.length} materias · ${offer.reduce((total, item) => total + item.sections.length, 0)} secciones. Abre una materia para consultar sus grupos.`
+            ? `${offer.length} ${offer.length === 1 ? "materia" : "materias"} · ${offer.reduce((total, item) => total + item.sections.length, 0)} secciones. Abre una materia para ver el detalle.`
             : "Elige materias y pulsa «Cargar oferta de SIIAU» para revisar horarios, profesores y cupos."}</p>
           <div className="offer-list">
-        {offer.map((subject) => <details key={subject.key} open={subject.sections.length <= 5}>
-          <summary>{subject.key} {subject.name} · {subject.sections.length === 1 ? "1 sección" : `${subject.sections.length} secciones`}</summary>
-          {subject.sections.map((section) => <div key={section.nrc}>
-            <strong>NRC {section.nrc} · {section.section}</strong>
-            <span>{section.meetings.map((m) => `${DAY_LABELS[m.day]} ${formatClock(m.start)}–${formatClock(m.end)} ${m.building} ${m.room}`).join(" · ") || "Horario pendiente"}<br />{section.professors.join(", ")}</span>
-            <strong>{section.available > 0 ? `${section.available} lugares` : "Sin cupo"}</strong>
-          </div>)}
-        </details>)}
+            {offer.map((subject) => {
+              const course = liquCourse(subject.key);
+              const total = subject.sections.length;
+              const scheduled = subject.sections.filter((section) => section.meetings.length > 0).length;
+              return <details key={subject.key} open={total <= 5}>
+                <summary>
+                  {subject.key} {subject.name || course?.name} · {total === 1 ? "1 sección" : `${total} secciones`}
+                  {scheduled < total && ` · ${scheduled} con horario · ${total - scheduled} por confirmar`}
+                </summary>
+                {!total && <p>
+                  {course && "Clave confirmada en LIQU (CUCEI). "}
+                  SIIAU no devolvió grupos para {cycle} en el centro {center}.
+                  {course && <> <a href={course.catalogUrl} target="_blank" rel="noopener noreferrer">Ver ficha de {subject.key} en SIIAU</a></>}
+                </p>}
+                {subject.sections.map((section) => <div key={section.nrc}>
+                  <strong>NRC {section.nrc} · {section.section}</strong>
+                  <span>{section.meetings.map((m) => `${DAY_LABELS[m.day]} ${formatClock(m.start)}–${formatClock(m.end)} ${m.building} ${m.room}`).join(" · ") || "Horario pendiente"}<br />{section.professors.join(", ")}</span>
+                  <strong>{section.available > 0 ? `${section.available} lugares` : "Sin cupo"}</strong>
+                </div>)}
+              </details>;
+            })}
           </div>
         </div>
         <div className="config-main" role="tabpanel" id="panel-curriculum" aria-labelledby="tab-curriculum" hidden={panel !== "curriculum"}>
@@ -426,11 +441,11 @@ export default function Home({ initialCycle, cycles }: { initialCycle: string; c
     </section>
 
     {generated && <section className="results" id="resultados">
-      <div className="results-heading"><div><span className="eyebrow">Resultados</span><h2>{generated.combinations.length.toLocaleString("es-MX")} combinaciones compatibles</h2><p>{lastChecked ? `Cupos verificados ${new Date(lastChecked).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}.` : "Resultados generados con la oferta cargada."} Ordenadas de la más compacta a la menos compacta.</p></div><div className="result-metrics"><span><strong>{generated.pending.length}</strong>Pendientes</span><span><strong>{generated.blocked.length}</strong>Sin opción usable</span><span><strong>{generated.combinations[0]?.gapMinutes ?? 0}</strong>Min. huecos mejor opción</span></div></div>
+      <div className="results-heading"><div><span className="eyebrow">Resultados</span><h2>{generated.combinations.length.toLocaleString("es-MX")} combinaciones compatibles</h2><p>{lastChecked ? `Cupos verificados ${new Date(lastChecked).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}.` : "Resultados generados con la oferta cargada."} Primero se muestran las propuestas con menos horarios pendientes y después se ordenan por minutos libres.</p></div><div className="result-metrics"><span><strong>{generated.pending.length}</strong>Pendientes</span><span><strong>{generated.blocked.length}</strong>Sin opción usable</span><span><strong>{generated.combinations[0]?.gapMinutes ?? 0}</strong>Min. huecos mejor opción</span></div></div>
       <div className="result-tools"><a href="#filtros" onClick={() => setPanel("rules")}>Ajustar horario y profesores ↑</a><div className="download-tools"><span>{selectedSchedules.length} seleccionado{selectedSchedules.length === 1 ? "" : "s"}</span><button onClick={() => exportSchedules("csv")}>CSV</button><button onClick={() => exportSchedules("png")}>PNG</button><button onClick={() => exportSchedules("pdf")}>PDF</button></div></div>
       {exportError && <CuantitoMessage tone="warning">{exportError}</CuantitoMessage>}
-      {generated.limited && <CuantitoMessage>Encontré muchas opciones. Para mantener la página rápida muestro las primeras 2,500, ya ordenadas por compactación.</CuantitoMessage>}
-      {combinations.length === 0 ? <div className="empty-result"><h3>No hay combinaciones con estos filtros</h3><p>{generated.blocked.length > 0 && `Sin opciones para ${generated.blocked.map((item) => item.key).join(", ")}. `}Revisa el turno, los profesores y las reglas de cupo y traslapes.</p></div> : <><div className="schedule-list">{visible.map((combination, index) => <ScheduleCard key={combination.id} combination={combination} number={(page - 1) * PAGE_SIZE + index + 1} pending={generated.pending} selected={selectedScheduleIds.includes(combination.id)} onSelect={() => { setExportError(""); setSelectedScheduleIds((current) => current.includes(combination.id) ? current.filter((id) => id !== combination.id) : [...current, combination.id]); }} />)}</div><nav className="pagination" aria-label="Páginas de propuestas"><button disabled={page === 1} onClick={() => setPage((value) => value - 1)}>Anterior</button><span>Página {page} de {totalPages}</span><button disabled={page === totalPages} onClick={() => setPage((value) => value + 1)}>Siguiente</button></nav></>}
+      {generated.limited && <CuantitoMessage>Encontré muchas opciones. Para mantener la página rápida muestro hasta 2,500 propuestas.</CuantitoMessage>}
+      {combinations.length === 0 ? <div className="empty-result"><h3>No hay combinaciones con estos filtros</h3><p>{generated.blocked.length > 0 && `Sin opciones para ${generated.blocked.map((item) => item.key).join(", ")}. `}{requireSeats && generated.blocked.some((subject) => subject.sections.every((s) => s.available <= 0)) ? "Hay grupos publicados sin cupo disponible. Desmarca «Solo secciones con cupo» para explorarlos." : "Revisa el turno, los profesores y las reglas de cupo y traslapes."}</p></div> : <><div className="schedule-list">{visible.map((combination, index) => <ScheduleCard key={combination.id} combination={combination} number={(page - 1) * PAGE_SIZE + index + 1} pending={generated.pending} selected={selectedScheduleIds.includes(combination.id)} onSelect={() => { setExportError(""); setSelectedScheduleIds((current) => current.includes(combination.id) ? current.filter((id) => id !== combination.id) : [...current, combination.id]); }} />)}</div><nav className="pagination" aria-label="Páginas de propuestas"><button disabled={page === 1} onClick={() => setPage((value) => value - 1)}>Anterior</button><span>Página {page} de {totalPages}</span><button disabled={page === totalPages} onClick={() => setPage((value) => value + 1)}>Siguiente</button></nav></>}
     </section>}
 
     <footer><Image src="/cuantito.png" alt="Cuantito" width={72} height={72} /><div><strong>Creador de Horarios Lic. Química</strong><span>Diseñado con la estequiometría exacta para mantener tu horario en equilibrio.</span></div><small>Los cupos cambian continuamente. Confirma los NRC antes de realizar movimientos.</small></footer>

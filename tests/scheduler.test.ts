@@ -82,3 +82,29 @@ test("todos los profesores participan por defecto y una selección vacía bloque
   assert.equal(buildCombinations(data, { ...rules, professors: {} }).total, 2);
   assert.equal(buildCombinations(data, { ...rules, professors: { A: [] } }).total, 0);
 });
+
+test("prioriza Álgebra con horario incluso si el grupo pendiente aparenta menos huecos", () => {
+  const data = [
+    { key: "V7832", name: "Química", sections: [section("V7832", "1", [["M", 420, 535]])] },
+    { key: "IB056", name: "Álgebra lineal", sections: [section("IB056", "2", []), section("IB056", "3", [["M", 780, 895]])] },
+  ];
+  const ranked = buildCombinations(data, rules);
+  assert.deepEqual(ranked.combinations.map((c) => [c.uncertain, c.gapMinutes]), [[0, 245], [1, 0]]);
+  const limited = buildCombinations(data, { ...rules, maximum: 1 });
+  assert.equal(limited.combinations[0].sections[1].nrc, "3");
+  assert.equal(limited.limited, true);
+  assert.equal(buildCombinations(data, { ...rules, fixedNrcs: ["2"] }).combinations[0].uncertain, 1);
+});
+
+test("conserva secciones pendientes obligatorias y no duplica propuestas al combinar varias materias", () => {
+  const data = ["A", "B", "C"].map((key, index) => ({
+    key, name: key, sections: [
+      section(key, key + "1", []),
+      ...(index ? [section(key, key + "2", [[index === 1 ? "L" : "M", 420, 535]])] : []),
+    ],
+  }));
+  const ranked = buildCombinations(data, rules);
+  assert.deepEqual(ranked.combinations.map((c) => c.uncertain), [1, 2, 2, 3]);
+  assert.equal(new Set(ranked.combinations.map((c) => c.sections.map((s) => s.nrc).join(","))).size, 4);
+  assert.equal(buildCombinations(data, { ...rules, allowUnscheduled: false }).total, 0);
+});

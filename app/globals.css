@@ -369,6 +369,8 @@ footer small { max-width:350px; line-height:1.5; text-align:right; }
 .offer-preview { font-size:13px; line-height:1.6; }
 .offer-list { max-height:480px; overflow:auto; margin-top:16px; }
 .offer-list summary { border-bottom:1px solid white; }
+.offer-list details > p { padding:10px 12px; }
+.offer-list a { color:var(--violet); text-decoration:underline; font-weight:700; }
 .offer-preview summary { cursor:pointer; padding:12px; background:#f5f2fb; color:var(--violet); font-weight:800; }
 .offer-preview details > div { display:grid; grid-template-columns:140px 1fr auto; gap:12px; padding:12px; border-bottom:1px solid var(--line); }
 @media (max-width:640px) {

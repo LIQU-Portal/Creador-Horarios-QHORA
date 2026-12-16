@@ -7,73 +7,85 @@ export const areas = {
   lab: "Laboratorios abiertos e integración",
 };
 
-type Course = [key: string, name: string, credits: number, area: keyof typeof areas];
+type Course = [key: string, name: string, credits: number, area: keyof typeof areas, catalogArea: "INTE" | "NAEX" | "EDHU"];
 type Semester = { number: string; courses: Course[]; activities?: string[] };
 
-// Malla LIQI. Las unidades de los módulos se eligen después y no tienen clave en la imagen.
+// LIQU · CUCEI. El área de SIIAU permite consultar la ficha aun sin secciones.
+// Fuentes y fecha de verificación en revision-malla-2027A.md.
 export const curriculum: Semester[] = [
   { number: "I", courses: [
-    ["V7681", "Fundamentos de Química", 8, "physical"],
-    ["V3684", "Inducción Universitaria", 5, "society"],
-    ["IG738", "Precálculo", 8, "physical"],
-    ["V7682", "Estructura Molecular", 7, "structure"],
-    ["V2455", "Análisis de problemas globales del siglo XXI", 0, "society"],
-    ["IL340", "Fundamentos de física", 8, "physical"],
+    ["V7681", "Fundamentos de Química", 8, "physical", "NAEX"],
+    ["V3684", "Inducción Universitaria", 5, "society", "INTE"],
+    ["IG738", "Precálculo", 8, "physical", "INTE"],
+    ["V7682", "Estructura Molecular", 7, "structure", "NAEX"],
+    ["V2455", "Análisis de problemas globales del siglo XXI", 0, "society", "EDHU"],
+    ["IL340", "Fundamentos de física", 8, "physical", "INTE"],
   ], activities: ["Capacitación Inglés"] },
   { number: "II", courses: [
-    ["V7832", "Química de disoluciones", 10, "physical"],
-    ["IB056", "Álgebra lineal", 8, "physical"],
-    ["IH162", "Cálculo diferencial e integral", 8, "physical"],
-    ["V7838", "Hidrocarburos saturados", 8, "synthesis"],
-    ["V7834", "Historia de la Tecnología, el Arte y la Sociedad", 3, "society"],
+    ["V7832", "Química de disoluciones", 10, "physical", "NAEX"],
+    ["IB056", "Álgebra lineal", 8, "physical", "NAEX"],
+    ["V0710", "Cálculo diferencial e integral", 8, "physical", "INTE"],
+    ["V7838", "Hidrocarburos saturados", 8, "synthesis", "INTE"],
+    ["V3686", "Historia de la Tecnología, el Arte y la Sociedad", 3, "society", "INTE"],
   ], activities: ["Formación Integral"] },
   { number: "III", courses: [
-    ["V7841", "Equilibrio Químico", 8, "analytical"],
-    ["V7840", "Química de las Estructuras Cristalinas", 8, "structure"],
-    ["V7839", "Métodos de Aislamiento y Purificación", 5, "synthesis"],
-    ["V7843", "Hidrocarburos Insaturados", 8, "synthesis"],
+    ["V7841", "Equilibrio Químico", 8, "analytical", "INTE"],
+    ["V7840", "Química de las Estructuras Cristalinas", 8, "structure", "INTE"],
+    ["V7839", "Métodos de Aislamiento y Purificación", 5, "synthesis", "INTE"],
+    ["V7843", "Hidrocarburos Insaturados", 8, "synthesis", "NAEX"],
   ] },
   { number: "IV", courses: [
-    ["V7842", "Química Ácido-Base", 8, "analytical"],
-    ["V7833", "Química Física", 8, "physical"],
-    ["V7844", "Química de los Elementos Representativos", 8, "structure"],
-    ["V7845", "Compuestos Carbonílicos", 8, "synthesis"],
-    ["V7846", "Métodos de Activación de Reacciones", 5, "synthesis"],
-    ["V7835", "Ciencia y Sustentabilidad", 5, "society"],
+    ["V7842", "Química Ácido-Base", 8, "analytical", "INTE"],
+    ["V7833", "Química Física", 8, "physical", "NAEX"],
+    ["V7844", "Química de los Elementos Representativos", 8, "structure", "NAEX"],
+    ["V7845", "Compuestos Carbonílicos", 8, "synthesis", "NAEX"],
+    ["V7846", "Métodos de Activación de Reacciones", 5, "synthesis", "NAEX"],
+    ["V7835", "Ciencia y Sustentabilidad", 5, "society", "INTE"],
   ] },
   { number: "V", courses: [
-    ["V7847", "Química Redox", 10, "analytical"],
-    ["V7848", "Equilibrio de Fases y Cinética Química", 8, "physical"],
-    ["V7850", "Química Cuántica", 8, "physical"],
-    ["V7849", "Química de Coordinación", 8, "structure"],
-    ["V3635", "Administración de Negocios", 5, "society"],
+    ["V7847", "Química Redox", 10, "analytical", "NAEX"],
+    ["V7848", "Equilibrio de Fases y Cinética Química", 8, "physical", "NAEX"],
+    ["V7850", "Química Cuántica", 8, "physical", "NAEX"],
+    ["V7849", "Química de Coordinación", 8, "structure", "NAEX"],
+    ["V3635", "Administración de Negocios", 5, "society", "INTE"],
   ] },
   { number: "VI", courses: [
-    ["V7853", "Métodos Espectroscópicos Analíticos", 10, "analytical"],
-    ["V7852", "Electroquímica", 8, "physical"],
-    ["V7854", "Fundamentos de Espectroscopia", 7, "physical"],
-    ["V0733", "Seminario de Integración · Protocolo", 4, "lab"],
-    ["V7851", "Química Biológica", 8, "synthesis"],
-    ["V7836", "Innovación Tecnológica y Emprendimiento", 5, "society"],
+    ["V7853", "Métodos Espectroscópicos Analíticos", 10, "analytical", "NAEX"],
+    ["V7852", "Electroquímica", 8, "physical", "NAEX"],
+    ["V7854", "Fundamentos de Espectroscopia", 7, "physical", "NAEX"],
+    ["V0733", "Seminario de Integración · Protocolo", 4, "lab", "INTE"],
+    ["V7851", "Química Biológica", 8, "synthesis", "NAEX"],
+    ["V7836", "Innovación Tecnológica y Emprendimiento", 5, "society", "INTE"],
   ], activities: ["Servicio Social", "Acreditación Inglés"] },
   { number: "VII", courses: [
-    ["V7856", "Métodos de Separación Analítica", 10, "analytical"],
-    ["V7861", "Laboratorio Abierto · Diseño", 3, "lab"],
-    ["V7855", "Caracterización de Compuestos Orgánicos", 7, "synthesis"],
+    ["V7856", "Métodos de Separación Analítica", 10, "analytical", "NAEX"],
+    ["V7861", "Laboratorio Abierto · Diseño", 3, "lab", "NAEX"],
+    ["V7855", "Caracterización de Compuestos Orgánicos", 7, "synthesis", "NAEX"],
   ], activities: ["Prácticas Profesionales"] },
   { number: "VIII", courses: [
-    ["V7857", "Quimiometría", 10, "analytical"],
-    ["V5926", "Laboratorio Abierto · Construcción", 3, "lab"],
-    ["V0734", "Seminario de Integración · Desarrollo", 6, "lab"],
-    ["V7858", "Métodos de Síntesis de Compuestos de Coordinación", 5, "structure"],
+    ["V7857", "Quimiometría", 10, "analytical", "NAEX"],
+    ["V5926", "Laboratorio Abierto · Construcción", 3, "lab", "INTE"],
+    ["V0734", "Seminario de Integración · Desarrollo", 6, "lab", "INTE"],
+    ["V7858", "Métodos de Síntesis de Compuestos de Coordinación", 5, "structure", "NAEX"],
   ], activities: ["Prácticas Profesionales"] },
   { number: "IX", courses: [
-    ["V7860", "Evaluación de Métodos Analíticos", 7, "analytical"],
-    ["V5927", "Laboratorio Abierto · Pruebas", 3, "lab"],
-    ["V0735", "Seminario de Integración · Comunicación", 4, "lab"],
-    ["V7859", "Análisis Químico de Matrices Complejos", 5, "analytical"],
+    ["V7860", "Evaluación de Métodos Analíticos", 7, "analytical", "NAEX"],
+    ["V5927", "Laboratorio Abierto · Pruebas", 3, "lab", "INTE"],
+    ["V0735", "Seminario de Integración · Comunicación", 4, "lab", "INTE"],
+    ["V7859", "Análisis Químico de Matrices Complejos", 5, "analytical", "NAEX"],
   ], activities: ["Proyecto Modular"] },
 ];
+
+const coursesByKey = new Map(curriculum.flatMap(({ courses }) => courses.map((course) => [course[0], course] as const)));
+
+export function liquCourse(key: string) {
+  const course = coursesByKey.get(key);
+  if (!course) return;
+  const [, name, , , catalogArea] = course;
+  // La ficha corresponde al ciclo de verificación del plan, incluso si se consulta otro ciclo.
+  const catalogUrl = `https://siiauescolar.siiau.udg.mx/wal/scpcata.detmate?subclavep=${catalogArea},${key},202710&pEntra=OAP`;
+  return { name, catalogUrl };
+}
 
 export function toggleCourses(manual: string, keys: string[]) {
   const tokens = new Set(manual.toUpperCase().split(/[\s,;]+/).filter(Boolean));
