@@ -1,3 +1,5 @@
+import { computing, computingModules } from "./icom.ts";
+
 export const areas = {
   structure: "Estructura y reactividad de compuestos inorgánicos",
   physical: "Química física",
@@ -7,8 +9,18 @@ export const areas = {
   lab: "Laboratorios abiertos e integración",
 };
 
-type Course = [key: string, name: string, credits: number, area: keyof typeof areas, catalogArea: "INTE" | "NAEX" | "EDHU"];
-type Semester = { number: string; courses: Course[]; activities?: string[] };
+const computingAreas = {
+  software: "Programación y software",
+  math: "Matemáticas y física",
+  hardware: "Hardware, sistemas y redes",
+  society: "Gestión y sociedad",
+  lab: "Laboratorios e integración",
+  module: "Módulos y optativas",
+};
+
+type CatalogArea = "INTE" | "NAEX" | "EDHU" | "SOAD" | "CIBA" | "LETR";
+export type Course = [key: string, name: string, credits: number, area: keyof typeof areas | keyof typeof computingAreas, catalogArea: CatalogArea];
+export type Semester = { number: string; courses: Course[]; activities?: string[] };
 
 // LIQU · CUCEI. El área de SIIAU permite consultar la ficha aun sin secciones.
 // Fuentes y fecha de verificación en revision-malla-2027A.md.
@@ -76,9 +88,20 @@ export const curriculum: Semester[] = [
   ], activities: ["Proyecto Modular"] },
 ];
 
-const coursesByKey = new Map(curriculum.flatMap(({ courses }) => courses.map((course) => [course[0], course] as const)));
+export const programs = {
+  LIQU: { name: "Licenciatura en Química", semesters: curriculum, areas, modules: [] },
+  ICOM: { name: "Ingeniería en Computación", semesters: computing, areas: computingAreas, modules: computingModules },
+};
+export type Program = keyof typeof programs;
 
-export function liquCourse(key: string) {
+const coursesByKey = new Map<string, Course>();
+for (const program of Object.values(programs)) {
+  for (const group of [...program.semesters, ...program.modules]) {
+    for (const course of group.courses) coursesByKey.set(course[0], course);
+  }
+}
+
+export function catalogCourse(key: string) {
   const course = coursesByKey.get(key);
   if (!course) return;
   const [, name, , , catalogArea] = course;

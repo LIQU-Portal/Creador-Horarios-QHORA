@@ -1,5 +1,3 @@
-export const EXAMPLE_SUBJECT_KEYS = "I6921\nI6922\nI7501";
-
 export const UNIVERSITY_CENTERS = [
   { value: "D", acronym: "CUCEI" },
   { value: "A", acronym: "CUAAD" },

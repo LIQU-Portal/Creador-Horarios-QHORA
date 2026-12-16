@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { curriculum, liquCourse, toggleCourses } from "../lib/curriculum.ts";
+import { curriculum, catalogCourse, programs, toggleCourses } from "../lib/curriculum.ts";
 
 test("la malla contiene nueve semestres y 43 claves únicas compatibles con SIIAU", () => {
   const keys = curriculum.flatMap((term) => term.courses.map(([key]) => key));
@@ -28,13 +28,38 @@ test("el segundo semestre corresponde a las claves de LIQU en CUCEI 202710", () 
   ]);
 });
 
-test("la ficha usa el área del catálogo y distingue las claves ajenas a LIQU", () => {
+test("la ficha usa el área del catálogo y distingue las claves ajenas a las mallas", () => {
   for (const [key, area] of [["IB056", "NAEX"], ["V7841", "INTE"], ["V2455", "EDHU"]]) {
-    const course = liquCourse(key);
+    const course = catalogCourse(key);
     assert.ok(course);
     assert.equal(new URL(course.catalogUrl).searchParams.get("subclavep"), `${area},${key},202710`);
   }
-  assert.equal(liquCourse("V7841")?.name, "Equilibrio Químico");
-  assert.equal(liquCourse("IH162"), undefined);
-  assert.equal(liquCourse("V7834"), undefined);
+  assert.equal(catalogCourse("V7841")?.name, "Equilibrio Químico");
+  assert.equal(catalogCourse("IH162"), undefined);
+  assert.equal(catalogCourse("V7834"), undefined);
+});
+
+test("ICOM separa las materias de semestre de los módulos y las optativas", () => {
+  const { semesters, modules } = programs.ICOM;
+  assert.deepEqual(semesters.map(({ courses }) => courses.length), [7, 6, 6, 6, 6, 3, 4, 3, 3]);
+  assert.deepEqual(modules.map(({ courses }) => courses.length), [3, 3, 3, 3, 3, 6]);
+  const courses = [...semesters, ...modules].flatMap((group) => group.courses);
+  assert.equal(new Set(courses.map(([key]) => key)).size, 65);
+  for (const [key, name, , , area] of courses) {
+    const course = catalogCourse(key);
+    assert.ok(course);
+    assert.equal(course.name, name);
+    assert.equal(new URL(course.catalogUrl).searchParams.get("subclavep"), `${area},${key},202710`);
+  }
+});
+
+test("ICOM usa las claves del catálogo en las materias que se repiten en el mapa de CUCEI", () => {
+  const { semesters, modules } = programs.ICOM;
+  assert.deepEqual(semesters[1].courses.map(([key]) => key), ["IL352", "IL345", "IL344", "IL343", "IL353", "LT251"]);
+  assert.equal(catalogCourse("IL361")?.name, "Fundamentos de inteligencia artificial");
+  assert.equal(catalogCourse("IL349")?.name, "Administración");
+  assert.equal(catalogCourse("IL362")?.name, "Programación para internet");
+  assert.equal(catalogCourse("IL364")?.name, "Redes de computadoras");
+  assert.deepEqual(modules[4].courses.map(([key]) => key), ["IL387", "IL388", "IL389"]);
+  assert.equal(catalogCourse("IL390")?.name, "Optativa I");
 });

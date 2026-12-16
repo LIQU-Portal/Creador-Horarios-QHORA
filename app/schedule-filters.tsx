@@ -1,80 +1,92 @@
-import { sectionProfessors, type ProfessorFilter, type SubjectResult, type TimeFilter } from "../lib/scheduler";
+import { catalogCourse } from "../lib/curriculum";
+import { type FilterSettings, type ProfessorOption } from "../lib/filters";
 
 const modes = [
-  ["todos", "Todos", "Sin restricciones de hora."],
+  ["todos", "Cualquier turno", "Sin restricciones de hora."],
   ["matutino", "Matutino", "La última clase empieza a las 11:00 o antes."],
   ["vespertino", "Vespertino", "La primera clase empieza a las 13:00 o después."],
-  ["mixto", "Mixto", "Combina mañana y tarde o incluye inicios después de las 11:00 y antes de las 13:00."],
+  ["mixto", "Mixto", "Combina mañana y tarde o incluye clases al mediodía."],
   ["personalizado", "Personalizado", "Cada clase debe empezar y terminar dentro del rango."],
-  ["sin-horario", "Sin horario", "Solo secciones pendientes de horario."],
 ] as const;
 
-export type FilterSettings = {
-  mode: TimeFilter["mode"];
-  from: string;
-  to: string;
-  professors: ProfessorFilter;
-};
-
-export const defaultSettings: FilterSettings = { mode: "todos", from: "07:00", to: "21:00", professors: {} };
-
-function minutes(value: string) {
-  const [hour, minute] = value.split(":").map(Number);
-  return hour * 60 + minute;
-}
-
-export function timeFilter({ mode, from, to }: FilterSettings): TimeFilter {
-  return mode === "personalizado" ? { mode, start: minutes(from), end: minutes(to) } : { mode };
-}
-
-export function ScheduleFilters({ subjects, settings, onChange }: {
-  subjects: SubjectResult[];
+export function ScheduleFilters({ settings, onChange, options, loading, onOpen, hasSelection, selectionId }: {
   settings: FilterSettings;
   onChange: (settings: FilterSettings) => void;
+  options: ProfessorOption[];
+  loading: boolean;
+  onOpen: () => void;
+  hasSelection: boolean;
+  selectionId: string;
 }) {
-  const { mode, from, to, professors } = settings;
-  const options = subjects.filter((subject) => subject.sections.length).map((subject) => ({
-    key: subject.key, name: subject.name,
-    names: [...new Set(subject.sections.flatMap(sectionProfessors))].sort((a, b) => a.localeCompare(b, "es")),
-  }));
+  const { mode, from, to, professors, avoidOverlaps, pendingHours } = settings;
   const count = options.filter(({ key }) => professors[key] !== undefined).length;
-  function toggle(key: string, name: string, all: string[]) {
-    const current = professors[key] ?? all;
-    const names = current.includes(name) ? current.filter((n) => n !== name) : [...current, name];
-    const next = { ...professors, [key]: names };
-    if (all.every((n) => names.includes(n))) delete next[key];
+  const onlyPending = pendingHours === "only";
+  function choose(key: string, selected: string[], all: string[]) {
+    const next = { ...professors, [key]: selected };
+    if (all.every((name) => selected.includes(name))) delete next[key];
     onChange({ ...settings, professors: next });
   }
+
   return <div className="schedule-filters">
     <fieldset>
-      <legend>Turno y horario</legend>
+      <legend>¿Qué turno prefieres?</legend>
       <div className="shift-tabs">
-        {modes.map(([value, label]) => <button key={value} aria-pressed={mode === value}
-          onClick={() => onChange({ ...settings, mode: value })}>{label}</button>)}
+        {modes.map(([value, label]) => <button key={value} aria-pressed={!onlyPending && mode === value}
+          onClick={() => onChange({ ...settings, mode: value, pendingHours: onlyPending ? "include" : pendingHours })}>{label}</button>)}
       </div>
-      {mode === "personalizado" && <div className="custom-range">
+      <p aria-live="polite">{onlyPending ? "Solo grupos sin horario. Elige un turno para volver a incluir clases con horario." : modes.find(([value]) => value === mode)?.[2]}</p>
+      {!onlyPending && mode === "personalizado" && <div className="custom-range">
         <label>Desde<input type="time" required value={from} onChange={(e) => onChange({ ...settings, from: e.target.value })} /></label>
         <label>Hasta<input type="time" required value={to} onChange={(e) => onChange({ ...settings, to: e.target.value })} /></label>
-        {(!from || !to || from >= to) && <span role="alert">Elige una hora final posterior a la inicial.</span>}
       </div>}
-      <p>{modes.find(([value]) => value === mode)?.[2]}</p>
     </fieldset>
-    <details className="professor-picker">
-      <summary>Profesores por materia <span>{count ? `${count} con filtro` : "Todos"}</span></summary>
-      {options.length === 0 ? <p>Carga la oferta para ver los profesores disponibles.</p> : <>
-        <p>Todos están seleccionados al cargar la oferta. Desmarca los que quieras excluir. Deja al menos uno por materia.</p>
-        {count > 0 && <button onClick={() => onChange({ ...settings, professors: {} })}>Seleccionar todos los profesores</button>}
-        <div className="professor-options">
-          {options.map(({ key, name, names }) => <fieldset key={key}>
-            <legend>{key} · {name}</legend>
-            {names.map((professor) => <label key={professor}>
-              <input type="checkbox" checked={professors[key]?.includes(professor) ?? true} onChange={() => toggle(key, professor, names)} />
-              {professor}
-            </label>)}
-            {professors[key]?.length === 0 && <p role="alert">Selecciona al menos un profesor.</p>}
-          </fieldset>)}
-        </div>
-      </>}
+
+    <details className="professor-picker" key={selectionId} onToggle={(event) => {
+      if (event.currentTarget.open && hasSelection && !loading) onOpen();
+    }}>
+      <summary>Profesores por materia <span>{loading ? "Cargando…" : count ? `${count} con filtro` : "Todos"}</span></summary>
+      {loading ? <p role="status">Consultando profesores en SIIAU…</p>
+        : !hasSelection ? <p>Elige tus materias en el paso 1 para ver los profesores.</p>
+        : options.length === 0 ? <p>Sin profesores disponibles. Revisa la oferta del ciclo y centro elegidos.</p>
+        : <>
+          <p>Todos están seleccionados de inicio. Abre una materia para cambiar la selección.</p>
+          {count > 0 && <button onClick={() => onChange({ ...settings, professors: {} })}>Restablecer todos los profesores</button>}
+          <div className="professor-options">
+            {options.map(({ key, name, names }) => {
+              const selected = professors[key] ?? names;
+              return <details key={key}>
+                <summary>{key} · {catalogCourse(key)?.name || name}
+                  <span>{selected.length} de {names.length}</span>
+                </summary>
+                <div className="professor-actions">
+                  <button onClick={() => choose(key, names, names)}>Seleccionar todos</button>
+                  <button onClick={() => choose(key, [], names)}>Desmarcar todos</button>
+                </div>
+                <div className="professor-names">
+                  {names.map((professor) => <label key={professor}>
+                    <input type="checkbox" checked={selected.includes(professor)} onChange={(event) => choose(key,
+                      event.target.checked ? [...selected, professor] : selected.filter((item) => item !== professor), names)} />
+                    {professor}
+                  </label>)}
+                </div>
+              </details>;
+            })}
+          </div>
+        </>}
+    </details>
+
+    <details className="advanced-rules">
+      <summary>Más opciones {(!avoidOverlaps || pendingHours !== "include") && <span>Personalizadas</span>}</summary>
+      <div>
+        <label><input type="checkbox" checked={avoidOverlaps} onChange={() => onChange({ ...settings, avoidOverlaps: !avoidOverlaps })} />Evitar traslapes</label>
+        <label>Grupos sin horario
+          <select value={pendingHours} onChange={(e) => onChange({ ...settings, pendingHours: e.target.value as FilterSettings["pendingHours"] })}>
+            <option value="include">Incluir al final</option>
+            <option value="exclude">Excluir</option>
+            <option value="only">Ver solo estos grupos</option>
+          </select>
+        </label>
+      </div>
     </details>
   </div>;
 }
